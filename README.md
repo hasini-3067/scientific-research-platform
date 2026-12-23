@@ -4,8 +4,7 @@ An end-to-end multi-agent scientific research automation and collaboration platf
 
 ## Live Frontend URL
 
-- **Shared App URL:** https://ais-pre-57qysbw33u2xqvpbgujcb7-934435830053.asia-southeast1.run.app
-
+- 
 ## Overview
 
 Traditional scientific research requires coordinating literature reviews, data preparation, hypothesis formulation, statistical experiments, peer review, and report drafting across separate tools. **SciFlow Lab** unifies these stages inside a single interactive web workstation powered by seven collaborating agents:
