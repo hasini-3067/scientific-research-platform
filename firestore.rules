@@ -1,0 +1,161 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default-deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    // Schema validator for ResearchRunRecord
+    function isValidResearchRun(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'researchQuestion',
+          'domain',
+          'providerMode',
+          'datasetName',
+          'targetVariable',
+          'status',
+          'rSquared',
+          'adjRSquared',
+          'observationCount',
+          'criticVerdict',
+          'criticSummary',
+          'reportMarkdown',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'researchQuestion',
+          'domain',
+          'providerMode',
+          'datasetName',
+          'targetVariable',
+          'status',
+          'rSquared',
+          'adjRSquared',
+          'observationCount',
+          'criticVerdict',
+          'criticSummary',
+          'reportMarkdown',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.researchQuestion is string && data.researchQuestion.size() >= 1 && data.researchQuestion.size() <= 2000
+        && data.domain is string && data.domain.size() >= 1 && data.domain.size() <= 100
+        && data.providerMode is string && data.providerMode in ['gemini', 'offline']
+        && data.datasetName is string && data.datasetName.size() >= 1 && data.datasetName.size() <= 200
+        && data.targetVariable is string && data.targetVariable.size() <= 120
+        && data.status is string && data.status in ['completed', 'failed']
+        && data.rSquared is number && data.rSquared >= -1 && data.rSquared <= 1
+        && data.adjRSquared is number && data.adjRSquared >= -10 && data.adjRSquared <= 1
+        && data.observationCount is int && data.observationCount >= 0 && data.observationCount <= 1000000
+        && data.criticVerdict is string && data.criticVerdict in ['approved', 'cautionary', 'revise', 'none']
+        && data.criticSummary is string && data.criticSummary.size() <= 2000
+        && data.reportMarkdown is string && data.reportMarkdown.size() <= 60000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Schema validator for CurriculumProgressRecord
+    function isValidCurriculumProgress(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'objectiveNumber',
+          'completedStepIds',
+          'notes',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'objectiveNumber',
+          'completedStepIds',
+          'notes',
+          'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.objectiveNumber is int && data.objectiveNumber >= 1 && data.objectiveNumber <= 5
+        && data.completedStepIds is list && data.completedStepIds.size() <= 20
+        && (data.completedStepIds.size() == 0 || (data.completedStepIds[0] is string && data.completedStepIds[0].size() <= 64))
+        && data.notes is string && data.notes.size() <= 10000
+        && data.updatedAt is timestamp;
+    }
+
+    // Private per-user research runs
+    match /users/{userId}/researchRuns/{runId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(runId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(runId)
+        && isValidResearchRun(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(runId)
+        && isValidResearchRun(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'failed'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'criticVerdict', 'criticSummary', 'reportMarkdown', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(runId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Private per-user curriculum progress
+    match /users/{userId}/curriculumProgress/{objectiveId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(objectiveId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(objectiveId)
+        && isValidCurriculumProgress(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(objectiveId)
+        && isValidCurriculumProgress(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().objectiveNumber == existing().objectiveNumber
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['completedStepIds', 'notes', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(objectiveId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

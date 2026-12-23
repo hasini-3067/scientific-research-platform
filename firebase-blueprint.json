@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "ResearchRunRecord": {
+      "title": "ResearchRunRecord",
+      "description": "Cloud-synced summary and compiled report of a completed seven-agent scientific research run owned by a signed-in researcher.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning researcher."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Study title."
+        },
+        "researchQuestion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Primary scientific research question."
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Scientific domain."
+        },
+        "providerMode": {
+          "type": "string",
+          "enum": ["gemini", "offline"],
+          "description": "Reasoning engine used for the run."
+        },
+        "datasetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Name of the analyzed dataset."
+        },
+        "targetVariable": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Dependent variable targeted by OLS modeling."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "failed"],
+          "description": "Terminal status of the research run."
+        },
+        "rSquared": {
+          "type": "number",
+          "description": "Coefficient of determination (R-squared) from OLS regression."
+        },
+        "adjRSquared": {
+          "type": "number",
+          "description": "Adjusted R-squared from OLS regression."
+        },
+        "observationCount": {
+          "type": "integer",
+          "description": "Number of observations used in the model."
+        },
+        "criticVerdict": {
+          "type": "string",
+          "enum": ["approved", "cautionary", "revise", "none"],
+          "description": "Critic Agent evaluation verdict."
+        },
+        "criticSummary": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Concise summary of the Critic Agent audit."
+        },
+        "reportMarkdown": {
+          "type": "string",
+          "maxLength": 60000,
+          "description": "Compiled Markdown research manuscript."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud record was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "researchQuestion",
+        "domain",
+        "providerMode",
+        "datasetName",
+        "targetVariable",
+        "status",
+        "rSquared",
+        "adjRSquared",
+        "observationCount",
+        "criticVerdict",
+        "criticSummary",
+        "reportMarkdown",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CurriculumProgressRecord": {
+      "title": "CurriculumProgressRecord",
+      "description": "Per-objective course curriculum completion checklist and study notes owned by a signed-in researcher.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning researcher."
+        },
+        "objectiveNumber": {
+          "type": "integer",
+          "description": "Curriculum objective index (1 to 5)."
+        },
+        "completedStepIds": {
+          "type": "array",
+          "description": "Bounded list of completed step identifiers (max 20 items)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "Learner study notes for the objective."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the progress record was last saved."
+        }
+      },
+      "required": [
+        "ownerId",
+        "objectiveNumber",
+        "completedStepIds",
+        "notes",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/researchRuns/{runId}": {
+      "schema": { "$ref": "#/entities/ResearchRunRecord" },
+      "description": "Private cloud-synced research runs scoped strictly to the owning authenticated user."
+    },
+    "/users/{userId}/curriculumProgress/{objectiveId}": {
+      "schema": { "$ref": "#/entities/CurriculumProgressRecord" },
+      "description": "Private curriculum checklist progress and notes scoped strictly to the owning authenticated user."
+    }
+  }
+}
